@@ -766,7 +766,7 @@ def sstate_clean(target, max_age, max_sig_age, verbose, filter, arch, **kwargs):
     archive_files = [f for f in all_files if f.suffix in ['tgz', 'tar.zst']]
     siginfo_files = [f for f in all_files if f.suffix in ['tgz.siginfo', 'tar.zst.siginfo']]
     archive_files = apply_filters(archive_files, filter, arch)
-    siginfo_files = apply_filters(all_files, filter, arch)
+    siginfo_files = apply_filters(siginfo_files, filter, arch)
 
     del_archive_files = [f for f in archive_files if f.age >= max_age_seconds]
     del_archive_hashes = [f.hash for f in del_archive_files]
