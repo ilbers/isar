@@ -8,6 +8,7 @@
 CHANGELOG_V ??= "${PV}"
 DPKG_ARCH ??= "any"
 DEBIAN_BUILD_DEPENDS ??= ""
+DEBIAN_BUILD_CONFLICTS ??= ""
 DEBIAN_SECTION ??= "misc"
 DEBIAN_DEPENDS ??= ""
 DEBIAN_PROVIDES ??= ""
@@ -83,6 +84,7 @@ EOF
 
 
 deb_create_control[vardeps] += "DEBIANIZE_BUILD_DEPENDS \
+                                DEBIAN_BUILD_CONFLICTS \
                                 DEBIAN_SECTION \
                                 DEBIAN_DEPENDS \
                                 DEBIAN_PROVIDES \
@@ -103,6 +105,11 @@ Standards-Version: ${DEBIAN_STANDARDS_VERSION}
 Maintainer: ${MAINTAINER}
 Build-Depends: ${@ deb_list_beautify(d, 'DEBIANIZE_BUILD_DEPENDS')}
 EOF
+	# If a value has been set, add Build-Conflicts to the control file
+	if [ -n "${DEBIAN_BUILD_CONFLICTS}" ]; then
+		echo "Build-Conflicts: ${@ deb_list_beautify(d, 'DEBIAN_BUILD_CONFLICTS')}" >> \
+			${S}/debian/control
+	fi
 
 	# If a value has been set, add the value of DEBIAN_RULES_REQUIRES_ROOT to
 	# the control file.
