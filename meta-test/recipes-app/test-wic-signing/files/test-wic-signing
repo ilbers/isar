@@ -1,0 +1,14 @@
+#!/bin/sh
+# This software is a part of Isar.
+# Copyright (C) 2026 Siemens AG
+#
+# SPDX-License-Identifier: MIT
+
+set -eu
+
+if [ "$#" -ne 2 ]; then
+    echo "usage: test-wic-signing INPUT OUTPUT" >&2
+    exit 2
+fi
+
+cp "$1" "$2"

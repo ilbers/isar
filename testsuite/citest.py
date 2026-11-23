@@ -978,6 +978,22 @@ class WicTest(CIBaseTest):
             compat_arch=False,
         )
 
+    def test_wic_signing_script(self):
+        targets = ['mc:qemuamd64-trixie:isar-image-base']
+        signer = '/usr/libexec/isar-test-wic-signing/test-wic-signing'
+        if os.path.exists(signer):
+            self.fail(f"WIC signing test requires {signer} to be absent on the host")
+
+        self.init()
+        self.perform_build_test(
+            targets,
+            lines=[
+                'WKS_FILE = "test-wic-signing.wks"',
+                'IMAGER_BUILD_DEPS += "test-wic-signing"',
+                'IMAGER_INSTALL:wic += "test-wic-signing"',
+            ],
+        )
+
 
 class DtbDeployTest(CIBaseTest):
 
