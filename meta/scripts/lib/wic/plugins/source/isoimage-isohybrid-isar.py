@@ -16,7 +16,8 @@ import shutil
 from wic import WicError
 from wic.engine import get_custom_config
 from wic.pluginbase import SourcePlugin
-from wic.misc import exec_cmd, exec_native_cmd, get_bitbake_var
+from wic.misc import (exec_cmd, exec_native_cmd,
+                      get_bitbake_var, get_native_path, tool_path_exists)
 
 # allow plugins to import from isarpluginbase
 if '__file__' in globals():
@@ -393,7 +394,7 @@ class IsoImagePlugin(SourcePlugin):
                     if any(name in distro for name in efi_uga_list):
                         grub_modules += "efi_uga "
                     if get_bitbake_var("DISTRO").startswith("ubuntu") and \
-                        os.path.exists('/usr/lib/grub/x86_64-efi/linuxefi.mod'):
+                        tool_path_exists('/usr/lib/grub/x86_64-efi/linuxefi.mod'):
                         grub_modules += "linuxefi "
                 elif re.match('i.86', target_arch):
                     grub_target = "i386-efi"
@@ -477,6 +478,7 @@ class IsoImagePlugin(SourcePlugin):
         syslinux_dir = get_bitbake_var("STAGING_DATADIR")
         if not syslinux_dir:
             raise WicError("Couldn't find STAGING_DATADIR, exiting.")
+        syslinux_dir = get_native_path(syslinux_dir)
 
         if os.path.exists("%s/isolinux" % isodir):
             shutil.rmtree("%s/isolinux" % isodir)

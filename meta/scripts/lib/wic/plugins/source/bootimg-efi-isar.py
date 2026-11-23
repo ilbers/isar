@@ -22,7 +22,8 @@ from wic import WicError
 from wic.engine import get_custom_config
 from wic.pluginbase import SourcePlugin
 from wic.misc import (exec_cmd, exec_native_cmd,
-                      get_bitbake_var, BOOTDD_EXTRA_SPACE)
+                      get_bitbake_var, get_host_path, tool_path_exists,
+                      BOOTDD_EXTRA_SPACE)
 
 # allow plugins to import from isarpluginbase
 if '__file__' in globals():
@@ -313,7 +314,10 @@ class BootimgEFIPlugin(SourcePlugin):
     @classmethod
     def _sign_file(cls, signee, source_params):
         sign_script = source_params.get("signwith")
-        if sign_script and os.path.exists(sign_script):
+        if sign_script and not tool_path_exists(sign_script):
+            logger.error("Could not find script %s", sign_script)
+            exit(1)
+        if sign_script:
             logger.info("sign with script %s", sign_script)
             orig_signee = signee + ".unsigned"
             os.rename(signee, orig_signee)
@@ -321,9 +325,6 @@ class BootimgEFIPlugin(SourcePlugin):
                 .format(sign_script=sign_script, orig_signee=orig_signee,
                         signee=signee)
             exec_cmd(sign_cmd)
-        elif sign_script and not os.path.exists(sign_script):
-            logger.error("Could not find script %s", sign_script)
-            exit(1)
 
     @classmethod
     def do_prepare_partition(cls, part, source_params, creator, cr_workdir,
@@ -468,7 +469,7 @@ class BootimgEFIPlugin(SourcePlugin):
                     if any(name in distro for name in efi_uga_list):
                         grub_modules += "efi_uga "
                     if distro.startswith("ubuntu") and \
-                        os.path.exists('/usr/lib/grub/x86_64-efi/linuxefi.mod'):
+                        tool_path_exists('/usr/lib/grub/x86_64-efi/linuxefi.mod'):
                         grub_modules += "linuxefi "
                 elif distro_arch == "i386":
                     grub_target = 'i386-efi'
@@ -520,8 +521,8 @@ class BootimgEFIPlugin(SourcePlugin):
                 # backup kernel dir before overwriting
                 kernel_dir_orig = kernel_dir
                 kernel_dir = "/usr/lib/systemd/boot/efi/"
-
-                for mod in [x for x in os.listdir(kernel_dir) if x.startswith("systemd-")]:
+                efi_dir = get_host_path(kernel_dir)
+                for mod in [x for x in os.listdir(efi_dir) if x.startswith("systemd-")]:
                     target = mod[8:]
                     if target.endswith('.signed'):
                         target = target[:-7]

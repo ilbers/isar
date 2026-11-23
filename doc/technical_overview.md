@@ -243,6 +243,37 @@ This process contains the following steps:
    1.1. `IMAGE_CMD:ext4`: target filesystem is packed to extfs image.
    1.2. `IMAGE_CMD:wic`: a bootable disk image gets created for the platform
 
+WIC runs with the build host's Python interpreter. Image utilities and their
+data remain in the imaging chroot, except for rootfs copying, which uses the
+host's cp, find and tar. Older target distributions therefore do not need to
+provide a Python interpreter compatible with BitBake.
+
+`imager_run_host` prepares the same tool environment as `imager_run`, but
+executes the supplied shell script outside the chroot. It still uses Isar's
+privilege handling and, in rootless mode, the mapped user and mount namespaces.
+`IMAGER_CHROOT` identifies the prepared chroot for the script.
+
+WIC uses `WIC_TOOL_RUNNER` to execute utility commands in that environment and
+`WIC_TOOL_SYSROOT` to locate native tool data from the host. Plugins should use
+`exec_cmd()` for commands available in the imaging chroot's `PATH` and
+`exec_native_cmd()` for tools supplied by the native sysroot; both use the
+runner when WIC configures it. Direct `subprocess` and `os.system` calls
+bypass the runner.
+
+Path translation depends on which side accesses the file:
+- `get_native_path()` maps a host path under `WIC_TOOL_SYSROOT` to its
+  chroot-visible native-sysroot path.
+- `get_chroot_path()` maps a host path under the workdir or image-rootfs bind
+  mounts to its corresponding path inside the imaging chroot. Unmapped paths
+  are returned unchanged and must exist at the same absolute path there.
+- `get_host_path()` maps an absolute imaging-chroot path into the host-visible
+  imaging sysroot for Python file operations; relative paths are unchanged.
+- `tool_path_exists()` checks whether a path exists inside the tool environment
+  when Python only needs a boolean result.
+
+These helpers translate paths, not command text or arbitrary arguments. See
+the Recipe API Changelog's WIC migration section for usage guidance.
+
 ## 3.8 Cross-compilation
 
 Isar provides the possibility to cross-compile all or individual packages. If

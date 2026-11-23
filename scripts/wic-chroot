@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+# This software is a part of Isar.
+# Copyright (C) Siemens AG, 2026
+#
+# SPDX-License-Identifier: MIT
+
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), 'lib'))
+from wic.misc import get_chroot_path
+
+
+def main():
+    imager_chroot = os.environ.get('IMAGER_CHROOT')
+    if not imager_chroot:
+        sys.exit('wic-chroot: No imaging chroot configured')
+    if len(sys.argv) < 2:
+        sys.exit('Usage: wic-chroot COMMAND [ARG ...]')
+
+    workdir = os.environ.get('WIC_TOOL_CWD')
+    if not workdir:
+        sys.exit('wic-chroot: No in-chroot working directory configured')
+
+    cwd = get_chroot_path(os.getcwd())
+
+    shell_script = '''
+        cd "$1" || exit
+        shift
+        export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+        exec "$@"
+    '''
+    os.execvp('chroot', [
+        'chroot', imager_chroot, '/bin/sh', '-c', shell_script,
+        'sh', cwd, *sys.argv[1:],
+    ])
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except OSError as err:
+        sys.exit(f'wic-chroot: {err}')

@@ -1228,3 +1228,88 @@ kept for legal reasons).
 
 Changes in next
 ---------------
+
+### WIC runs on the build host, add imager_run_host
+
+WIC's Python driver now runs on the build host instead of inside the imaging
+chroot. Image utilities such as mkfs tools, mtools and bmaptool still run in
+the chroot. The rootfs copy uses the host's cp, find and tar through
+`copyhardlinktree()`. The chroot distribution no longer needs a Python
+interpreter that is compatible with BitBake, which is required to update
+BitBake beyond Debian buster's Python version.
+
+`imager_run_host` is for imager scripts, such as WIC's Python driver, that must
+run on the host. It provides the same privilege handling and mounts as
+`imager_run` and sets `IMAGER_CHROOT` to the prepared imaging chroot. This is
+not a blanket replacement for `imager_run`; other imager scripts should keep
+running in the chroot when they depend on that environment.
+
+#### Migrating custom WIC plugins
+
+WIC plugins are Python code and now run on the host. Existing plugin calls to
+`exec_cmd()` and `exec_native_cmd()` do not need to be changed solely because
+of this migration: both are routed through `WIC_TOOL_RUNNER` when WIC
+configures it. Direct `subprocess` or `os.system` calls that were intended to
+run commands in the imaging chroot must be migrated, since they now run on the
+host and bypass the runner. Calls intentionally meant to run on the host may
+remain direct.
+
+Choose the command helper based on where the executable comes from:
+
+- Use `exec_cmd(command)` for commands available in the imaging chroot's
+  standard `PATH`. Pass `as_shell=True` for shell syntax such as pipes,
+  redirections, or environment assignments. It returns stdout as a string and
+  raises `WicError` if the command fails.
+- Use `exec_native_cmd(command, native_sysroot)` for tools supplied by the WIC
+  native sysroot. It sets up the native tool `PATH`, returns
+  `(return_code, output)` on success, and raises `WicError` on command failure.
+  The `native_sysroot` argument is translated automatically.
+
+Translate paths according to which process accesses them:
+
+- Use `get_native_path(path)` for a host path under `WIC_TOOL_SYSROOT` that is
+  passed as a command argument. It translates the native-sysroot prefix to the
+  chroot-visible prefix; it does not translate command text or other arguments.
+- Use `get_chroot_path(path)` when host-side Python has a path under the
+  workdir or image-rootfs bind mounts and needs to pass it to a chroot command.
+  Paths outside those mounts are returned unchanged and must exist at the same
+  absolute path inside the imaging chroot.
+- Use `get_host_path(path)` when host-side Python must inspect an absolute path
+  inside the imaging chroot, for example with `os.listdir()`. It maps the path
+  into the host-visible imaging sysroot; relative paths are left unchanged.
+- Use `tool_path_exists(path)` when Python only needs to check whether a path
+  exists in the tool environment; it returns a boolean, not a path to open.
+
+The WIC work directory is now `${WORKDIR}/wic`.
+
+For example, replace a direct subprocess call for a tool in the imaging
+chroot's `PATH` with:
+
+```
+import os
+import shlex
+
+from wic.misc import (exec_cmd, exec_native_cmd, get_chroot_path,
+                      get_native_path)
+
+exec_cmd("tool --input %s" % shlex.quote(input_path), as_shell=True)
+```
+
+For a nested chroot into a target rootfs mounted inside the imaging chroot,
+translate the host rootfs path before constructing the command:
+
+```
+rootfs_path = get_chroot_path(rootfs_dir)
+exec_cmd("chroot %s command" % shlex.quote(rootfs_path), as_shell=True)
+```
+
+For a tool supplied by the native sysroot, translate host-visible paths in
+its arguments with `get_native_path()`:
+
+```
+input_path = os.path.join(native_sysroot, "usr/lib/example/input")
+ret, output = exec_native_cmd(
+  "tool --input %s" % shlex.quote(get_native_path(input_path)),
+  native_sysroot,
+)
+```

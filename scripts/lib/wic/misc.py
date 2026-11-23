@@ -15,6 +15,7 @@
 import logging
 import os
 import re
+import shlex
 import subprocess
 import shutil
 
@@ -51,6 +52,56 @@ NATIVE_RECIPES = {"bmaptool": "bmaptool",
                   "tar": "tar"
                  }
 
+def get_native_path(path):
+    """Translate a host sysroot path to its matching path in the chroot."""
+    tool_sysroot = os.environ.get('WIC_TOOL_SYSROOT')
+    if tool_sysroot and os.environ.get('WIC_TOOL_RUNNER'):
+        tool_sysroot = os.path.normpath(tool_sysroot)
+        if path == tool_sysroot:
+            return '/'
+        if path.startswith(tool_sysroot + '/'):
+            return path[len(tool_sysroot):]
+    return path
+
+def get_host_path(path):
+    """Translate a chroot path to its matching path on the WIC host."""
+    tool_sysroot = os.environ.get('WIC_TOOL_SYSROOT')
+    if not path or not tool_sysroot or not os.environ.get('WIC_TOOL_RUNNER'):
+        return path
+    if not os.path.isabs(path):
+        return path
+
+    tool_sysroot = os.path.normpath(tool_sysroot)
+    path = os.path.normpath(path)
+    if path == tool_sysroot or path.startswith(tool_sysroot + os.sep):
+        return path
+    return os.path.join(tool_sysroot, path.lstrip(os.sep))
+
+def get_chroot_path(path):
+    """Translate a host path to its matching path in the imaging chroot."""
+    path = os.path.realpath(path)
+    if not os.environ.get('WIC_TOOL_RUNNER'):
+        return path
+
+    path_mappings = (
+        (os.environ.get('WIC_TOOL_HOST_ROOTFS'),
+         os.environ.get('WIC_TOOL_ROOTFS')),
+        (os.environ.get('WIC_TOOL_HOST_WORKDIR'),
+         os.environ.get('WIC_TOOL_CWD')),
+    )
+    for host_path, chroot_path in path_mappings:
+        if not host_path or not chroot_path:
+            continue
+
+        host_path = os.path.realpath(host_path)
+        relative_path = os.path.relpath(path, host_path)
+        if relative_path == os.pardir or relative_path.startswith(
+                os.pardir + os.sep):
+            continue
+        return os.path.normpath(os.path.join(chroot_path, relative_path))
+
+    return path
+
 def runtool(cmdln_or_args):
     """ wrapper for most of the subprocess calls
     input:
@@ -62,9 +113,17 @@ def runtool(cmdln_or_args):
         cmd = cmdln_or_args[0]
         shell = False
     else:
-        import shlex
         cmd = shlex.split(cmdln_or_args)[0]
         shell = True
+
+    tool_runner = os.environ.get('WIC_TOOL_RUNNER')
+    if tool_runner and os.path.basename(cmd) != 'bitbake':
+        runner_args = shlex.split(tool_runner)
+        if shell:
+            cmdln_or_args = runner_args + ['/bin/sh', '-c', cmdln_or_args]
+        else:
+            cmdln_or_args = runner_args + cmdln_or_args
+        shell = False
 
     sout = subprocess.PIPE
     serr = subprocess.STDOUT
@@ -83,6 +142,17 @@ def runtool(cmdln_or_args):
             raise # relay
 
     return process.returncode, out
+
+def tool_path_exists(path):
+    if not os.environ.get('WIC_TOOL_RUNNER'):
+        return os.path.exists(path)
+
+    ret, out = runtool(['/bin/sh', '-c',
+                        'if [ -e "$1" ]; then printf 1; else printf 0; fi',
+                        'sh', path])
+    if ret != 0 or out not in ('0', '1'):
+        raise WicError('Cannot check tool path %s (rc = %d): %s' % (path, ret, out))
+    return out == '1'
 
 def _exec_cmd(cmd_and_args, as_shell=False):
     """
@@ -123,6 +193,14 @@ def find_executable(cmd, paths):
     if provided and "%s-native" % recipe in provided:
         return True
 
+    if os.environ.get('WIC_TOOL_RUNNER'):
+        paths = os.pathsep.join(get_native_path(path)
+                                for path in paths.split(os.pathsep))
+        ret, _ = runtool(['/bin/sh', '-c',
+                          'PATH=%s command -v %s' %
+                          (shlex.quote(paths), shlex.quote(cmd))])
+        return ret == 0
+
     return shutil.which(cmd, path=paths)
 
 def exec_native_cmd(cmd_and_args, native_sysroot, pseudo=""):
@@ -133,6 +211,7 @@ def exec_native_cmd(cmd_and_args, native_sysroot, pseudo=""):
 
     Always need to execute native commands as_shell
     """
+    native_sysroot = get_native_path(native_sysroot)
     # The reason -1 is used is because there may be "export" commands.
     args = cmd_and_args.split(';')[-1].split()
     logger.debug(args)
@@ -263,4 +342,7 @@ def get_bitbake_var(var, image=None, cache=True):
     Provide old get_bitbake_var API by wrapping
     get_var method of BB_VARS singleton.
     """
-    return BB_VARS.get_var(var, image, cache)
+    value = BB_VARS.get_var(var, image, cache)
+    if value and var in ('RECIPE_SYSROOT_NATIVE', 'STAGING_DATADIR', 'STAGING_LIBDIR'):
+        return get_host_path(value)
+    return value
