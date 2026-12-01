@@ -23,8 +23,8 @@ if ! command -v avocado > /dev/null; then
     # shellcheck source=/dev/null
     source /tmp/avocado_venv/bin/activate
     pip install setuptools==81.0.0
-    pip install avocado-framework==103.0
-    pip install avocado-framework-plugin-varianter-yaml-to-mux==103.0
+    pip install avocado-framework==113.0
+    pip install avocado-framework-plugin-varianter-yaml-to-mux==113.0
 fi
 
 # Get Avocado build tests path
