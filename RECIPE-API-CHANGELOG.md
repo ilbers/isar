@@ -1313,3 +1313,17 @@ ret, output = exec_native_cmd(
   native_sysroot,
 )
 ```
+
+### Separate image types for vmdk and vhdx
+
+The `vmdk` and `vhdx` image types now have their own `IMAGE_CMD` and convert the
+`wic` image. The `ova` image type depends on `vmdk` and no longer converts the
+disk itself.
+
+The disk images are now deployed as `<image>.vmdk` and `<image>.vhdx` instead of
+`<image>-disk001.<type>`. The `vmdk` stays in the deploy directory after the
+`ova` was created.
+
+The variables `VIRTUAL_MACHINE_IMAGE_TYPE`, `VIRTUAL_MACHINE_IMAGE_FILE` and
+`VIRTUAL_MACHINE_DISK` are removed. To build a Hyper-V disk image, replace
+`VIRTUAL_MACHINE_IMAGE_TYPE = "vhdx"` by `IMAGE_FSTYPES = "vhdx"`.
