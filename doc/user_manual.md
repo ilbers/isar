@@ -540,7 +540,9 @@ Currently, the following image types are provided:
  - `wic` - full disk image with user-specified partitions created and populated using the wic tool
  - `ubi` - image for use on mtd nand partitions employing UBI
  - `ubifs` - raw UBI filesystem image, normally used together with UBI partitions
- - `ova` - Open Virtual Appliance: image for use on VirtualBox or VMware
+ - `vmdk` - virtual disk image converted from the wic image, for VirtualBox or VMware (see `VMDK_SUBFORMAT`)
+ - `vhdx` - virtual disk image converted from the wic image, for Hyper-V
+ - `ova` - Open Virtual Appliance: image for use on VirtualBox or VMware, built from the `vmdk` image
  - `wsl` - tar file for Windows Subsystem for Linux
  - `squashfs` - raw squashfs filesystem image
  - `fit` - FIT image as used by U-Boot
