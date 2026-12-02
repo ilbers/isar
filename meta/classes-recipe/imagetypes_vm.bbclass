@@ -1,15 +1,11 @@
 # This software is a part of Isar.
 # Copyright (C) 2019-2020 Siemens AG
 #
-# This class allows to generate images for VMware and VirtualBox
+# This class allows to generate images for VMware, VirtualBox and Hyper-V
 #
 
-FILESEXTRAPATHS:prepend = "${LAYERDIR_core}/recipes-core/images:"
-OVF_TEMPLATE_FILE ?= "virtualbox/vm-img-virtualbox.ovf.tmpl"
-IMAGE_SRC_URI:ova = "file://${OVF_TEMPLATE_FILE}"
-
-IMAGE_TYPEDEP:ova = "wic"
-IMAGER_INSTALL:ova += "qemu-utils gawk uuid-runtime"
+IMAGER_INSTALL:vmdk += "qemu-utils"
+IMAGER_INSTALL:vhdx += "qemu-utils"
 
 # virtual machine disk settings
 SOURCE_IMAGE_FILE ?= "${IMAGE_FULLNAME}.wic"
@@ -18,27 +14,34 @@ SOURCE_IMAGE_FILE ?= "${IMAGE_FULLNAME}.wic"
 # VMware needs this to be "streamOptimized".
 VMDK_SUBFORMAT ?= "monolithicSparse"
 
-VIRTUAL_MACHINE_IMAGE_TYPE ?= "vmdk"
-VIRTUAL_MACHINE_IMAGE_FILE = "${IMAGE_FULLNAME}-disk001.${VIRTUAL_MACHINE_IMAGE_TYPE}"
-VIRTUAL_MACHINE_DISK = "${PP_DEPLOY}/${VIRTUAL_MACHINE_IMAGE_FILE}"
-
-def set_convert_options(d):
-   format = d.getVar("VIRTUAL_MACHINE_IMAGE_TYPE")
-   if format == "vmdk":
-      return "-o subformat=%s" % d.getVar("VMDK_SUBFORMAT")
-   else:
-      return ""
-
-
-CONVERSION_OPTIONS = "${@set_convert_options(d)}"
-
 convert_wic() {
-    rm -f '${DEPLOY_DIR_IMAGE}/${VIRTUAL_MACHINE_IMAGE_FILE}'
-    bbnote "Creating ${VIRTUAL_MACHINE_IMAGE_FILE} from ${SOURCE_IMAGE_FILE}"
-    imager_run -p -d ${PP_WORK} -- \
-    /usr/bin/qemu-img convert -f raw -O ${VIRTUAL_MACHINE_IMAGE_TYPE} ${CONVERSION_OPTIONS} \
-        '${PP_DEPLOY}/${SOURCE_IMAGE_FILE}' '${VIRTUAL_MACHINE_DISK}'
+    export VIRTUAL_MACHINE_IMAGE_TYPE="$1"
+    export VIRTUAL_MACHINE_IMAGE_FILE="$2"
+    export CONVERSION_OPTIONS="$3"
+    rm -f '${DEPLOY_DIR_IMAGE}/'"$VIRTUAL_MACHINE_IMAGE_FILE.$VIRTUAL_MACHINE_IMAGE_TYPE"
+    bbnote "Creating $VIRTUAL_MACHINE_IMAGE_FILE.$VIRTUAL_MACHINE_IMAGE_TYPE from ${SOURCE_IMAGE_FILE}"
+    imager_run -p -d ${PP_WORK} <<'EOIMAGER'
+    /usr/bin/qemu-img convert -f raw -O $VIRTUAL_MACHINE_IMAGE_TYPE $CONVERSION_OPTIONS \
+        ${PP_DEPLOY}/${SOURCE_IMAGE_FILE} ${PP_DEPLOY}/$VIRTUAL_MACHINE_IMAGE_FILE.$VIRTUAL_MACHINE_IMAGE_TYPE
+EOIMAGER
 }
+
+IMAGE_TYPEDEP:vmdk = "wic"
+IMAGE_CMD:vmdk() {
+    convert_wic "vmdk" "${IMAGE_FULLNAME}" "-o subformat=${VMDK_SUBFORMAT}"
+}
+
+IMAGE_TYPEDEP:vhdx = "wic"
+IMAGE_CMD:vhdx() {
+    convert_wic "vhdx" "${IMAGE_FULLNAME}" ""
+}
+
+FILESEXTRAPATHS:prepend = "${LAYERDIR_core}/recipes-core/images:"
+OVF_TEMPLATE_FILE ?= "virtualbox/vm-img-virtualbox.ovf.tmpl"
+IMAGE_SRC_URI:ova = "file://${OVF_TEMPLATE_FILE}"
+
+IMAGE_TYPEDEP:ova = "vmdk"
+IMAGER_INSTALL:ova += "qemu-utils gawk uuid-runtime"
 
 # User settings for OVA
 OVA_NAME ?= "${IMAGE_FULLNAME}"
@@ -61,22 +64,20 @@ macgen() {
 
 OVA_VARS = "OVA_NAME OVA_MEMORY OVA_NUMBER_OF_CPU OVA_VRAM \
             OVA_FIRMWARE OVA_ACPI OVA_3D_ACCEL OVA_GRAPHICS_CONTROLLER \
-            OVA_SHA_ALG VIRTUAL_MACHINE_IMAGE_FILE VMDK_SUBFORMAT"
+            OVA_SHA_ALG VMDK_SUBFORMAT"
 
 IMAGE_TEMPLATE_FILES:ova = "${OVF_TEMPLATE_FILE}"
 IMAGE_TEMPLATE_VARS:ova = "${OVA_VARS}"
 
-do_image_ova[prefuncs] += "convert_wic"
 IMAGE_CMD:ova() {
-    if [ ! ${VIRTUAL_MACHINE_IMAGE_TYPE} = "vmdk" ]; then
-        exit 0
-    fi
     rm -f '${DEPLOY_DIR_IMAGE}/${IMAGE_FULLNAME}.ova'
 
     export PRIMARY_MAC=$(macgen)
     export LAST_CHANGE=$(date -u "+%Y-%m-%dT%H:%M:%SZ")
     export OVA_FIRMWARE_UPPERCASE=$(echo ${OVA_FIRMWARE} | tr '[a-z]' '[A-Z]')
     export OVF_TEMPLATE_STAGE2=$(echo ${OVF_TEMPLATE_FILE} | sed 's/.tmpl$//' )
+    export VIRTUAL_MACHINE_IMAGE_FILE="${IMAGE_FULLNAME}.vmdk"
+    export VIRTUAL_MACHINE_DISK="${PP_DEPLOY}/${VIRTUAL_MACHINE_IMAGE_FILE}"
     imager_run -p -d ${PP_WORK} <<'EOIMAGER'
         set -e
         export DISK_SIZE_BYTES=$(qemu-img info -f vmdk "${VIRTUAL_MACHINE_DISK}" \
@@ -96,7 +97,6 @@ IMAGE_CMD:ova() {
         tar -uvf ${PP_DEPLOY}/${IMAGE_FULLNAME}.ova -C ${PP_DEPLOY} ${VIRTUAL_MACHINE_IMAGE_FILE}
         rm -f '${DEPLOY_DIR_IMAGE}/${IMAGE_FULLNAME}.mf'
         rm -f '${DEPLOY_DIR_IMAGE}/${IMAGE_FULLNAME}.ovf'
-        rm -f '${DEPLOY_DIR_IMAGE}/${VIRTUAL_MACHINE_IMAGE_FILE}'
 EOIMAGER
 }
 IMAGE_CMD:ova[depends] = "${PN}:do_transform_template"
