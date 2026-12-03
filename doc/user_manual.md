@@ -787,11 +787,11 @@ The `USERS` and `USER:<username>` variable works similar to the `GROUPS` and `GR
  - `expire` - A `YYYY-MM-DD` formatted date on which the user account will be disabled. (see useradd(8))
  - `inactive` - The number of days after a password expires until the account is permanently disabled. (see useradd(8))
  - `uid` - The numeric user id.
- - `gid` -  The numeric group id or group name of this users initial login group.
+ - `gid` - The numeric group id or group name of this user's primary (initial login) group.
  - `comment` - This users comment field. Commonly the following format `full name,room number,work phone number,home phone number,other entry`.
  - `home` - This changes the default home directory of the user with `usermod --move-home`. Only takes effect when used together with the `create-home` flag.
  - `shell` - This users login shell
- - `groups` - A space separated list of groups this user is a member of.
+ - `groups` - A space-separated list of this user's secondary (supplementary) groups. These groups must already exist in the image or be created with `GROUPS`. The primary group is set by `gid`, or created automatically when `gid` is not set.
  - `flags` - A list of additional flags of the user:
    - `no-create-home` - `useradd` will be called with `-M` to prevent creation of the users home directory.
    - `create-home` - `useradd` will be called with `-m` to force creation of the users home directory.
