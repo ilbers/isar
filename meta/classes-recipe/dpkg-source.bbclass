@@ -23,6 +23,33 @@ DEPLOY_DIR_SRC = "${DEPLOY_DIR}/isar-source/${DISTRO}/${BPN}"
 # sstate_clean_manifest() cannot sweep it away.
 DEPLOY_DIR_SRC_LOCK = "${DEPLOY_DIR}/isar-source/${DISTRO}/${BPN}.lock"
 
+# DEPLOY_DIR_SRC is rewritten in place by do_dpkg_source of other
+# multiconfigs under DEPLOY_DIR_SRC_LOCK. Snapshot it under that lock so
+# sbuild never sees a mixed or empty source package.
+stage_srcpkg() {
+    local stage="${WORKDIR}/staged-srcpkg"
+    local tries=0
+
+    DSC_FILE=""
+    while [ -z "${DSC_FILE}" ]; do
+        rm -rf "${stage}"
+        mkdir -p "${stage}"
+        if ( flock -x 9
+             # Empty means another multiconfig is mid-rebuild: retry.
+             cp "${DEPLOY_DIR_SRC}"/"${DEBIAN_SOURCE}"_* "${stage}/" 2>/dev/null
+        ) 9> "${DEPLOY_DIR_SRC_LOCK}"; then
+            DSC_FILE=$(find "${stage}" -maxdepth 1 -name "${DEBIAN_SOURCE}_*.dsc" -print -quit)
+        fi
+        if [ -z "${DSC_FILE}" ]; then
+            tries=$(expr "${tries}" + 1)
+            if [ "${tries}" -ge 1800 ]; then
+                bbfatal "${DEPLOY_DIR_SRC} did not provide a source package"
+            fi
+            sleep 1
+        fi
+    done
+}
+
 do_dpkg_source[cleandirs] = "${SRCPKG_DIR}"
 do_dpkg_source[sstate-inputdirs] = "${SRCPKG_DIR}"
 do_dpkg_source[sstate-outputdirs] = "${DEPLOY_DIR_SRC}"
