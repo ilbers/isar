@@ -90,6 +90,9 @@ class AptSrcSchroot(AptSrc):
                         dpkg-source -x "$dscfile" {pps}
                         find {pps}.prev -mindepth 1 -maxdepth 1 -exec mv {{}} {pps}/ \;
                         rmdir {pps}.prev
+                        # dpkg-source stamps .pc/ with the unpack wall-clock; the
+                        # SOURCE_DATE_EPOCH walker must not see it as newest file
+                        [ ! -d {pps}/.pc ] || find {pps}/.pc -exec touch -d @0 {{}} +
                         '
                 ''', d)
         except (OSError, FetchError):
@@ -165,6 +168,9 @@ EOF
                 set -e
                 find {self.localpath(ud, d)} -print -type f -name '*.dsc' -exec dpkg-source -su -x {{}} {extractto} \\;
                 find {extractto} -mindepth 1 -maxdepth 1 -exec mv {{}} {d.getVar('S')}/ \\;
+                # dpkg-source stamps .pc/ with the unpack wall-clock; the
+                # SOURCE_DATE_EPOCH walker must not see it as newest file
+                [ ! -d {d.getVar('S')}/.pc ] || find {d.getVar('S')}/.pc -exec touch -d @0 {{}} +
             ''', d)
         except (OSError, FetchError):
             raise
