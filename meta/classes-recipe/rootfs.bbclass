@@ -691,13 +691,13 @@ EOSUDO
 
 ROOTFS_POSTPROCESS_COMMAND += "${@bb.utils.contains('ROOTFS_FEATURES', 'populate-systemd-preset', 'image_postprocess_populate_systemd_preset', '', d)}"
 image_postprocess_populate_systemd_preset() {
-    run_in_chroot '${ROOTFSDIR}' /bin/sh <<'EOSH'
-        SYSTEMD_INSTALLED=$(dpkg-query --showformat='${db:Status-Status}' --show systemd 2>/dev/null)
+    SYSTEMD_INSTALLED=$(run_in_chroot '${ROOTFSDIR}' dpkg-query \
+        --showformat='${db:Status-Status}' \
+        --show systemd 2>/dev/null || true)
 
-        if [ "${SYSTEMD_INSTALLED}" = "installed" ]; then
-            systemctl preset-all --preset-mode="enable-only"
-        fi
-EOSH
+    if [ "${SYSTEMD_INSTALLED}" = "installed" ]; then
+        run_in_chroot '${ROOTFSDIR}' systemctl preset-all --preset-mode="enable-only"
+    fi
 }
 
 # Set same time-stamps to the newly generated file/folders in the rootfs image for the purpose of reproducible builds.
