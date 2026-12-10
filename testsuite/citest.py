@@ -174,6 +174,36 @@ class LocaleTest(CIBaseTest):
         )
 
 
+class SystemdPresetTest(CIBaseTest):
+    """
+    Test that systemd presets are applied to the rootfs
+
+    :avocado: tags=preset,fast
+    """
+
+    def test_systemd_preset(self):
+        target = 'mc:qemuamd64-trixie:isar-image-base'
+
+        self.init()
+        self.perform_build_test(
+            [target],
+            image_install='',
+            lines=['IMAGE_FSTYPES = "tar.zst"'])
+
+        deploy_dir, image = CIUtils.getVars(
+            'DEPLOY_DIR_IMAGE', 'IMAGE_FULLNAME', target=target
+        )
+        # enabled only by the upstream systemd preset, not by package scripts
+        result = process.run(
+            f'tar --zstd -tf {deploy_dir}/{image}.tar.zst '
+            './etc/systemd/system/sysinit.target.wants/systemd-sysext.service',
+            ignore_status=True,
+        )
+        self.assertEqual(
+            result.exit_status, 0, "systemd presets were not applied"
+        )
+
+
 class CompatTest(CIBaseTest):
     """
     Test compilation of recipes for compat architecture.
