@@ -71,6 +71,8 @@ dpkg_runbuild() {
         [ "${var}" = "CCACHE_DEBUGDIR" ] && continue
         [ "${var}" = "CCACHE_DEBUG" ] && continue
         [ "${var}" = "CCACHE_DISABLE" ] && continue
+        [ "${var}" = "CCACHE_MAXFILES" ] && continue
+        [ "${var}" = "CCACHE_MAXSIZE" ] && continue
         [ "${var}" = "PATH_PREPEND" ] && continue
         [ "${var}" = "DEB_BUILD_OPTIONS" ] && continue
 
