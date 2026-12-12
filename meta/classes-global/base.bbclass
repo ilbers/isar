@@ -226,6 +226,10 @@ def isar_export_ccache(d):
     if bb.utils.to_boolean(d.getVar('USE_CCACHE')):
         os.environ['CCACHE_DIR'] = '/ccache'
         os.environ['PATH_PREPEND'] = '/usr/lib/ccache'
+        if d.getVar('CCACHE_MAXFILES'):
+            os.environ['CCACHE_MAXFILES'] = d.getVar('CCACHE_MAXFILES')
+        if d.getVar('CCACHE_MAXSIZE'):
+            os.environ['CCACHE_MAXSIZE'] = d.getVar('CCACHE_MAXSIZE')
         if bb.utils.to_boolean(d.getVar('CCACHE_DEBUG')):
             os.environ['CCACHE_DEBUG'] = '1'
             os.environ['CCACHE_DEBUGDIR'] = '/ccache/debug'
