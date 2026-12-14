@@ -1242,3 +1242,17 @@ Support will be removed in a future release. Add the keys to
 The keys from `THIRD_PARTY_APT_KEYS` were also applied to the host (SDK)
 bootstrap. If the host apt sources need these keys, add them to
 `HOST_DISTRO_BOOTSTRAP_KEYS` as well.
+
+### Explicit Debian archive keys
+
+The Debian distro configs now list the Debian archive keys needed to verify
+their apt repositories in `DEBIAN_ARCHIVE_KEYS`, which is added to both
+`DISTRO_BOOTSTRAP_KEYS` and `HOST_DISTRO_BOOTSTRAP_KEYS`. So far, these
+distros relied on the apt keys of the build host. This prepares for explicit
+apt key handling, where only the listed keys are trusted.
+
+Layers that assign `DISTRO_BOOTSTRAP_KEYS` or `HOST_DISTRO_BOOTSTRAP_KEYS`
+with `=` for Debian distros now drop these keys and should use `+=` or
+`:append` instead. Layers that add apt sources of other Debian releases, or use
+apt snapshots from before a release's own keys were in use, need to add the
+corresponding keys from https://ftp-master.debian.org/keys.html.
