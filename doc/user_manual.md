@@ -475,7 +475,7 @@ Some other variables include:
  - `HOST_ARCH` - The Debian architecture of SDK root filesystem (e.g., `amd64`). By default set to current Debian host architecture. This variable is optional.
  - `HOST_DISTRO_APT_SOURCES` - List of apt source files for SDK root filesystem. This variable is optional.
  - `HOST_DISTRO_APT_PREFERENCES` - List of apt preference files for SDK root filesystem. This variable is optional.
- - `HOST_DISTRO_BOOTSTRAP_KEYS` - Analogously to DISTRO_BOOTSTRAP_KEYS: List of gpg key URIs trusted by apt for the host (SDK) root filesystem.
+ - `HOST_DISTRO_BOOTSTRAP_KEYS` - Analogously to DISTRO_BOOTSTRAP_KEYS: List of gpg key URIs trusted by apt for the host (SDK) root filesystem. Must not be empty.
  - `DISTRO_APT_PREMIRRORS` - The preferred mirror (append it to the default URI in the format `ftp.debian.org my.preferred.mirror`. This variable is optional. PREMIRRORS will be used only for the build. The final images will have the sources list as mentioned in DISTRO_APT_SOURCES.
  - `ISAR_USE_APT_SNAPSHOT` - Use a frozen apt snapshot instead of the live mirror. Optional.
  - `ISAR_APT_DL_LIMIT` - Rate limit the apt fetching to n kB / s. Optional.
@@ -563,7 +563,7 @@ from different multiconfigs for the same machine/distros should not overlap.
 The distro is defined by the set of the following variables:
 
  - `DISTRO_APT_SOURCES` - List of apt source files
- - `DISTRO_BOOTSTRAP_KEYS` - List of gpg key URIs trusted by apt. The keys are used to verify all apt repositories during bootstrap and are installed into `/etc/apt/trusted.gpg.d` of the root filesystem. This includes keys of third-party repositories. apt does not bind a key to a repository, so each key is trusted for all repositories.
+ - `DISTRO_BOOTSTRAP_KEYS` - List of gpg key URIs trusted by apt. The keys are used to verify all apt repositories during bootstrap and are installed into `/etc/apt/trusted.gpg.d` of the root filesystem. This includes keys of third-party repositories. Only these keys are trusted during bootstrap, the keys of the build host are not used, so the list must not be empty. apt does not bind a key to a repository, so each key is trusted for all repositories.
  - `DISTRO_APT_PREFERENCES` - List of apt preference files
  - `DISTRO_KERNELS` - List of supported kernel suffixes
 
@@ -1681,7 +1681,7 @@ To the local.conf add:
 
 ```
 IMAGE_PREINSTALL += "docker-ce"
-DISTRO_BOOTSTRAP_KEYS:append = " https://download.docker.com/linux/debian/gpg;md5sum=1afae06b34a13c1b3d9cb61a26285a15"
+DISTRO_BOOTSTRAP_KEYS:append = " https://download.docker.com/linux/debian/gpg;md5sum=1afae06b34a13c1b3d9cb61a26285a15;downloadfilename=docker.asc"
 DISTRO_APT_SOURCES:append = " conf/distro/docker-buster.list"
 ```
 

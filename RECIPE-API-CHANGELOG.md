@@ -1256,3 +1256,14 @@ with `=` for Debian distros now drop these keys and should use `+=` or
 `:append` instead. Layers that add apt sources of other Debian releases, or use
 apt snapshots from before a release's own keys were in use, need to add the
 corresponding keys from https://ftp-master.debian.org/keys.html.
+
+### Explicit apt key handling during bootstrap
+
+During bootstrap, apt now only trusts the keys listed in
+`DISTRO_BOOTSTRAP_KEYS` (`HOST_DISTRO_BOOTSTRAP_KEYS` for the host
+bootstrap). Before, mmdebstrap also trusted all keys of the build host
+(`/etc/apt/trusted.gpg` and `/etc/apt/trusted.gpg.d`), and solely relied on
+them if no keys were listed. An empty key list is now an error.
+
+The keys are no longer merged into a single keyring with gpg, but installed
+as-is into `/etc/apt/trusted.gpg.d` of the root filesystem.
