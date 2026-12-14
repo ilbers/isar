@@ -1228,3 +1228,17 @@ kept for legal reasons).
 
 Changes in next
 ---------------
+
+### Deprecation of THIRD_PARTY_APT_KEYS
+
+The `THIRD_PARTY_APT_KEYS` variable is deprecated. Since the switch to
+mmdebstrap, these keys were handled exactly like `DISTRO_BOOTSTRAP_KEYS`: they
+were used to verify all apt repositories during bootstrap and were installed
+into the root filesystem. Setting `THIRD_PARTY_APT_KEYS` still works for now,
+but triggers a warning and its keys are added to `DISTRO_BOOTSTRAP_KEYS`.
+Support will be removed in a future release. Add the keys to
+`DISTRO_BOOTSTRAP_KEYS` instead.
+
+The keys from `THIRD_PARTY_APT_KEYS` were also applied to the host (SDK)
+bootstrap. If the host apt sources need these keys, add them to
+`HOST_DISTRO_BOOTSTRAP_KEYS` as well.
