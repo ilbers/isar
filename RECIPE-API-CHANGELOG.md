@@ -1240,3 +1240,17 @@ apt key handling, where only the listed keys are trusted.
 Layers that assign `DISTRO_BOOTSTRAP_KEYS` or `HOST_DISTRO_BOOTSTRAP_KEYS`
 with `=` for Debian distros now drop these keys and should use `+=` or
 `:append` instead.
+
+### Explicit apt key handling during bootstrap
+
+During bootstrap, apt now only trusts the configured bootstrap and
+`THIRD_PARTY_APT_KEYS` keys, as well as `BASE_REPO_KEY` when using a cached
+base repository. Before, mmdebstrap also trusted all keys of the build host
+(`/etc/apt/trusted.gpg` and `/etc/apt/trusted.gpg.d`), and solely relied on
+them if no keys were listed. An empty key list is now an error.
+
+The keys are no longer merged into a single keyring with gpg. Bootstrap and
+cached base repository keys are installed under temporary names and removed
+after bootstrap. Third-party keys retain their source filenames in
+`/etc/apt/trusted.gpg.d`. Layers that need bootstrap keys afterwards must
+install a keyring package or add the keys to `THIRD_PARTY_APT_KEYS`.

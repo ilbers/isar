@@ -29,7 +29,7 @@ MMHOOKS:buster ?= "${DPKG_HOOKS}"
 MMAPTOPT_NOEXPKEYSIGN = "--aptopt='Apt::Key::gpgvcommand \"/usr/libexec/mmdebstrap/gpgvnoexpkeysig\"'"
 MMOPTS ?= ""
 
-DISTRO_BOOTSTRAP_KEYRING = "${WORKDIR}/distro-keyring.gpg"
+DISTRO_BOOTSTRAP_KEYRING = "${WORKDIR}/trusted.gpg.d"
 
 def get_distro_have_https_source(d):
     return any(source[2].startswith("https://") for source in generate_distro_sources(d))
@@ -59,22 +59,23 @@ do_generate_keyrings[cleandirs] = "${WORKDIR}/trusted.gpg.d"
 do_generate_keyrings[dirs] = "${DEBDIR}"
 do_generate_keyrings[vardeps] += "DISTRO_BOOTSTRAP_KEYS THIRD_PARTY_APT_KEYS"
 do_generate_keyrings() {
-    export GNUPGHOME="$(mktemp -d ${BOOTSTRAP_TMPDIR}/gpghomeXXXXXXXXXX)"
-    if [ -n "${@d.getVar("THIRD_PARTY_APT_KEYFILES") or ""}" ]; then
-        for keyfile in ${@d.getVar("THIRD_PARTY_APT_KEYFILES")}; do
-           gpg --no-autostart --keyring "gnupg-ring:${DISTRO_BOOTSTRAP_KEYRING}" \
-               --no-default-keyring --import $keyfile
-        done
+    if [ -z "$(echo ${DISTRO_BOOTSTRAP_KEYFILES} ${THIRD_PARTY_APT_KEYFILES})" ]; then
+        bbfatal "No apt keys configured, set ${DISTRO_VARS_PREFIX}DISTRO_BOOTSTRAP_KEYS"
     fi
-    if [ -n "${@d.getVar("DISTRO_BOOTSTRAP_KEYFILES") or ""}" ]; then
-        for keyfile in ${@d.getVar("DISTRO_BOOTSTRAP_KEYFILES")}; do
-           gpg --no-autostart --keyring "gnupg-ring:${DISTRO_BOOTSTRAP_KEYRING}" \
-               --no-default-keyring --import $keyfile
-        done
-    fi
-    if [ -r "${DISTRO_BOOTSTRAP_KEYRING}" ]; then
-        chmod o+r "${DISTRO_BOOTSTRAP_KEYRING}"
-    fi
+    # apt accepts armored (*.asc) and binary (*.gpg) keys as-is. Bootstrap
+    # keys are prefixed, as they are removed after bootstrap.
+    install_key() {
+        ext=gpg
+        grep -q -- "-----BEGIN PGP PUBLIC KEY BLOCK-----" "$2" && ext=asc
+        name="$(basename "$2")"
+        install -m 644 "$2" "${DISTRO_BOOTSTRAP_KEYRING}/$1${name%.*}.$ext"
+    }
+    for keyfile in ${DISTRO_BOOTSTRAP_KEYFILES}; do
+        install_key isar-bootstrap- "$keyfile"
+    done
+    for keyfile in ${THIRD_PARTY_APT_KEYFILES}; do
+        install_key "" "$keyfile"
+    done
 }
 addtask generate_keyrings before do_build after do_unpack
 
@@ -151,10 +152,9 @@ do_bootstrap() {
         fi
     fi
     bootstrap_args="--verbose --variant=minbase --include=${@','.join(d.getVar('DISTRO_BOOTSTRAP_BASE_PACKAGES').split())}"
-    if [ -f "${DISTRO_BOOTSTRAP_KEYRING}" ]; then
-        bootstrap_args="$bootstrap_args --keyring=${DISTRO_BOOTSTRAP_KEYRING}"
-        cp "${DISTRO_BOOTSTRAP_KEYRING}" "${WORKDIR}/trusted.gpg.d/"
-    fi
+    # trust only the configured keys, not the ones of the host
+    # (--keyring=/dev/null replaces the host's trusted.gpg)
+    bootstrap_args="$bootstrap_args --keyring=${DISTRO_BOOTSTRAP_KEYRING} --keyring=/dev/null"
     E="${@ isar_export_proxies(d)}"
 
     if [ "${ISAR_USE_CACHED_BASE_REPO}" = "1" ]; then
@@ -266,6 +266,7 @@ do_bootstrap() {
                    --skip=cleanup/apt/lists \
                    --skip=download/empty \
                    ${MMOPTS} \
+                   --customize-hook='rm -f "$1"/etc/apt/trusted.gpg.d/isar-bootstrap-*' \
                    ${@get_apt_opts(d, '--aptopt')} \
                    ${@get_distro_components_argument(d)} \
                    "${@get_distro_suite(d)}" \
