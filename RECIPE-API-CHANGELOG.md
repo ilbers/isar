@@ -1228,3 +1228,15 @@ kept for legal reasons).
 
 Changes in next
 ---------------
+
+### Explicit Debian archive keys
+
+The Debian distro configs now add the Debian archive keys needed to verify
+their apt repositories (`DEBIAN_ARCHIVE_KEYS_<RELEASE>`) to both
+`DISTRO_BOOTSTRAP_KEYS` and `HOST_DISTRO_BOOTSTRAP_KEYS`. So far, these
+distros relied on the apt keys of the build host. This prepares for explicit
+apt key handling, where only the listed keys are trusted.
+
+Layers that assign `DISTRO_BOOTSTRAP_KEYS` or `HOST_DISTRO_BOOTSTRAP_KEYS`
+with `=` for Debian distros now drop these keys and should use `+=` or
+`:append` instead.
