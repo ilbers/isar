@@ -564,29 +564,27 @@ class SstateS3Target(SstateTargetBase):
     def list_all(self, pn_filter=None, arch=None):
         now = time.time()
 
-        def recurse_dir(path):
+        def list_dir(path):
             files = []
+            pages = self.s3.get_paginator('list_objects_v2').paginate(Bucket=self.bucket, Prefix=path)
             try:
-                result = self.s3.list_objects(Bucket=self.bucket, Prefix=path, Delimiter='/')
+                for f in (f for page in pages for f in page.get('Contents', [])):
+                    m = SstateRegex.match(f['Key'][len(path):])
+                    if m is not None:
+                        modified = time.mktime(f['LastModified'].timetuple())
+                        age = int(now - modified)
+                        files.append(SstateCacheEntry(
+                            path=f['Key'][len(self.basepath):],
+                            size=f['Size'],
+                            islink=False,
+                            age=age,
+                            **(m.groupdict())))
             except botocore.exceptions.ClientError as e:
                 print(e)
                 print(e.response['Error']['Message'])
                 return []
-            for f in result.get('Contents', []):
-                m = SstateRegex.match(f['Key'][len(path):])
-                if m is not None:
-                    modified = time.mktime(f['LastModified'].timetuple())
-                    age = int(now - modified)
-                    files.append(SstateCacheEntry(
-                        path=f['Key'][len(self.basepath):],
-                        size=f['Size'],
-                        islink=False,
-                        age=age,
-                        **(m.groupdict())))
-            for p in result.get('CommonPrefixes', []):
-                files.extend(recurse_dir(p['Prefix']))
             return files
-        return apply_filters(recurse_dir(self.basepath), pn_filter, arch)
+        return apply_filters(list_dir(self.basepath), pn_filter, arch)
 
     def download(self, path):
         # download to a temporary file
