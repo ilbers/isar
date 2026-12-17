@@ -51,7 +51,7 @@ deb_add_changelog() {
 		fi
 	fi
 
-	date=$(LANG=C date -R -d @${timestamp})
+	date=$(LANG=C date -R -u -d @${timestamp})
 	cat <<EOF > ${S}/debian/changelog
 ${BPN} (${changelog_v}) UNRELEASED; urgency=low
 
