@@ -251,9 +251,11 @@ class SstateTargetBase(object):
         """
         pass
 
-    def list_all(self):
+    def list_all(self, pn_filter=None, arch=None):
         """List all sstate files in the remote
 
+        :param pn_filter: optional regular expression matching the recipe name
+        :param arch: optional architecture
         :returns: list of SstateCacheEntry objects
         """
         pass
@@ -362,7 +364,7 @@ class SstateFileTarget(SstateTargetBase):
             except OSError:  # directory is not empty
                 break
 
-    def list_all(self):
+    def list_all(self, pn_filter=None, arch=None):
         all_files = []
         now = time.time()
         for subdir, dirs, files in os.walk(self.basepath):
@@ -379,7 +381,7 @@ class SstateFileTarget(SstateTargetBase):
                         islink=islink,
                         age=age,
                         **(m.groupdict())))
-        return all_files
+        return apply_filters(all_files, pn_filter, arch)
 
     def download(self, path):
         # we don't actually download, but instead just pass the local path
@@ -442,7 +444,7 @@ class SstateDavTarget(SstateTargetBase):
                 break
             self.dav.clean(self.basepath + '/'.join(d))
 
-    def list_all(self):
+    def list_all(self, pn_filter=None, arch=None):
         now = time.time()
 
         def recurse_dir(path):
@@ -465,7 +467,7 @@ class SstateDavTarget(SstateTargetBase):
                             age=age,
                             **(m.groupdict())))
             return files
-        return recurse_dir(self.basepath)
+        return apply_filters(recurse_dir(self.basepath), pn_filter, arch)
 
     def download(self, path):
         # download to a temporary file
@@ -549,7 +551,7 @@ class SstateS3Target(SstateTargetBase):
             print(e)
             print(e.response['Error']['Message'])
 
-    def list_all(self):
+    def list_all(self, pn_filter=None, arch=None):
         now = time.time()
 
         def recurse_dir(path):
@@ -574,7 +576,7 @@ class SstateS3Target(SstateTargetBase):
             for p in result.get('CommonPrefixes', []):
                 files.extend(recurse_dir(p['Prefix']))
             return files
-        return recurse_dir(self.basepath)
+        return apply_filters(recurse_dir(self.basepath), pn_filter, arch)
 
     def download(self, path):
         # download to a temporary file
@@ -791,8 +793,7 @@ def sstate_info(target, verbose, filter, arch, **kwargs):
         return 0
 
     print(f"INFO: scanning {target}")
-    all_files = target.list_all()
-    all_files = apply_filters(all_files, filter, arch)
+    all_files = target.list_all(filter, arch)
 
     size_gb = sum([x.size for x in all_files]) / 1024.0 / 1024.0 / 1024.0
     print(f"INFO: found {len(all_files)} files ({size_gb:0.2f} GB)")
