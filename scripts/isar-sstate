@@ -145,6 +145,7 @@ from fnmatch import fnmatchcase
 import os
 import re
 import shutil
+import stat
 import sys
 from tempfile import NamedTemporaryFile
 import time
@@ -367,21 +368,30 @@ class SstateFileTarget(SstateTargetBase):
     def list_all(self, pn_filter=None, arch=None):
         all_files = []
         now = time.time()
+        reg_exp = re.compile(pn_filter) if pn_filter else None
         for subdir, dirs, files in os.walk(self.basepath):
             reldir = subdir[(len(self.basepath)+1):]
             for f in files:
                 relative = os.path.join(reldir, f)
                 m = self.regex.match(relative)
                 if m is not None:
-                    islink = os.path.islink(os.path.join(subdir, f))
-                    age = int(now - os.path.getmtime(os.path.join(subdir, f)))
+                    fields = m.groupdict()
+                    if reg_exp and not reg_exp.match(fields['pn']):
+                        continue
+                    if arch and fields['arch'] != arch:
+                        continue
+                    path = os.path.join(subdir, f)
+                    metadata = os.lstat(path)
+                    islink = stat.S_ISLNK(metadata.st_mode)
+                    if islink:
+                        metadata = os.stat(path)
                     all_files.append(SstateCacheEntry(
                         path=relative,
-                        size=os.path.getsize(os.path.join(subdir, f)),
+                        size=metadata.st_size,
                         islink=islink,
-                        age=age,
-                        **(m.groupdict())))
-        return apply_filters(all_files, pn_filter, arch)
+                        age=int(now - metadata.st_mtime),
+                        **fields))
+        return all_files
 
     def download(self, path):
         # we don't actually download, but instead just pass the local path
