@@ -779,7 +779,7 @@ def sstate_clean(target, max_age, max_sig_age, verbose, filter, arch, **kwargs):
     siginfo_files = apply_filters(siginfo_files, filter, arch)
 
     del_archive_files = [f for f in archive_files if f.age >= max_age_seconds]
-    del_archive_hashes = [f.hash for f in del_archive_files]
+    del_archive_hashes = set(f.hash for f in del_archive_files)
     del_siginfo_files = [f for f in siginfo_files if
                          f.age >= max_sig_age_seconds or f.hash in del_archive_hashes]
     print(f"INFO: found {len(archive_files)} archive files, {len(del_archive_files)} of which are older than {max_age}")
