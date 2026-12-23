@@ -4,6 +4,11 @@ Supported Configurations
 Release next
 ------------
 
+Release v1.2.1
+-------------
+
+Same as release v1.2
+
 Release v1.2
 -------------
 

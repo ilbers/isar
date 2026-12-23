@@ -1,5 +1,12 @@
 Release next
 
+Release v1.2.1
+
+ * Rework of apt-key handling
+ * Fix cleanall command on nonexist tmp dir
+ * Fix systemctl preset-all execution
+ * Various fixes for sstate and testsuite
+
 Release v1.2
 
  * Add support for fully rootless builds

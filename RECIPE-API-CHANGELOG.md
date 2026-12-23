@@ -1226,7 +1226,7 @@ the rootfs. This has been replaced by the `exclude-docs` rootfs feature. The
 When enabled, the package changelogs are now removed as well (copyright is still
 kept for legal reasons).
 
-Changes in next
+Changes in v1.2.1
 ---------------
 
 ### Explicit Debian archive keys
@@ -1254,3 +1254,6 @@ cached base repository keys are installed under temporary names and removed
 after bootstrap. Third-party keys retain their source filenames in
 `/etc/apt/trusted.gpg.d`. Layers that need bootstrap keys afterwards must
 install a keyring package or add the keys to `THIRD_PARTY_APT_KEYS`.
+
+Changes in next
+---------------

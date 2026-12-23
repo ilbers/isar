@@ -4,6 +4,11 @@ Tested Status
 Release next
 ------------
 
+Release v1.2.1
+-------------
+
+NOT TESTED
+
 Release v1.2
 -------------
 
